@@ -1,9 +1,9 @@
 """
-Calculator-co-designed native MXFP4 (E2M1 + E8M0 block-32) & INT8 activation QAT.
+QAT MXFP4 gốc (E2M1 + E8M0, khối 32) & kích hoạt INT8, thiết kế cho máy tính bỏ túi.
 
-E2M1 representable magnitudes: {0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0} with sign bit.
-On an integer calculator CPU, 2 * E2M1 = {0, 1, 2, 3, 4, 6, 8, 12} (16-entry LUT),
-and E8M0 shared power-of-2 block scales (1 byte per 32 weights) are pure bit-shifts.
+Các độ lớn E2M1 biểu diễn được: {0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0} kèm bit dấu.
+Trên CPU số nguyên của máy tính bỏ túi, 2 * E2M1 = {0, 1, 2, 3, 4, 6, 8, 12} (LUT 16 phần tử),
+còn hệ số khối E8M0 luỹ thừa 2 dùng chung (1 byte cho mỗi 32 trọng số) chỉ là dịch bit.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import torch.nn.functional as F
 
 
 def mxfp4_quantize_ste(w: torch.Tensor, block_size: int = 32) -> torch.Tensor:
-    """Block-N E2M1 quantization with power-of-2 E8M0 shared scale + STE (fp16-safe!)."""
+    """Lượng tử hoá E2M1 theo khối N với hệ số E8M0 luỹ thừa 2 dùng chung + STE (an toàn fp16!)."""
     orig_shape = w.shape
     orig_dtype = w.dtype
     flat = w.float().reshape(-1, block_size)
@@ -24,7 +24,7 @@ def mxfp4_quantize_ste(w: torch.Tensor, block_size: int = 32) -> torch.Tensor:
     x = (flat / scale).clamp(-6.0, 6.0)
     sign = torch.sign(x)
     ax = x.abs()
-    # Midpoints between {0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0}:
+    # Điểm giữa giữa các giá trị {0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0}:
     # {0.25, 0.75, 1.25, 1.75, 2.5, 3.5, 5.0}
     q = torch.where(
         ax < 0.25, 0.0,

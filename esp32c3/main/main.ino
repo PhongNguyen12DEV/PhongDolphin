@@ -1,18 +1,18 @@
 /*
- * USTM-1 (CalcSeek-K3-155k, 155,472 params) chatbot for ESP32-C3 Super Mini
+ * Phong (CalcSeek-K3-155k, 155.472 tham số) - chatbot cho ESP32-C3 Super Mini
  *
- * Arduino IDE settings:
+ * Cài đặt Arduino IDE:
  *   Board            : ESP32C3 Dev Module   (esp32 core 3.x)
- *   USB CDC On Boot  : Enabled               (so Serial = USB)
+ *   USB CDC On Boot  : Enabled               (để Serial = USB)
  *   Upload Speed     : 921600
  *
- * Usage:
- *   Open Serial Monitor at 115200 baud, type an English message, press Enter.
- *   The reply streams back token by token.
- *   Commands: /reset  (clear the conversation)
+ * Cách dùng:
+ *   Mở Serial Monitor ở 115200 baud, nhập tin nhắn tiếng Anh, nhấn Enter.
+ *   Câu trả lời được in ra từng token.
+ *   Lệnh: /reset  (xoá hội thoại)
  *
- * Model: native MXFP4 W4A8 weights (~92 KiB) + 768-token BPE in flash.
- * RAM: ~64 KiB static (state + KDA + KV cache). No heap is used for the model.
+ * Mô hình: trọng số MXFP4 W4A8 gốc (~92 KiB) + BPE 768 token trong flash.
+ * RAM: ~64 KiB tĩnh (state + KDA + KV cache). Không dùng heap cho mô hình.
  */
 
 #include <Arduino.h>
@@ -21,7 +21,7 @@
 #include <stdint.h>
 
 // ---------------------------------------------------------------------------
-//  Model config and offsets (generated from calcseek_weights.h)
+//  Cấu hình mô hình và offset (sinh từ calcseek_weights.h)
 // ---------------------------------------------------------------------------
 #define CS_VOCAB_SIZE   768
 #define CS_D_EMB        32
@@ -40,7 +40,7 @@
 #define CS_TOK_EOS      2
 #define CS_TOK_USER     3
 #define CS_TOK_ASST     4
-/* MXFP4 block offsets (each block = 32 weights = 16 nibble bytes + 1 exp byte) */
+/* Offset khối MXFP4 (mỗi khối = 32 trọng số = 16 byte nibble + 1 byte exp) */
 #define BLK_EMB             0  /* 768x32 */
 #define BLK_EMB_PROJ      768  /* 64x32 */
 #define BLK_L0_WQ         832  /* 64x64 */
@@ -71,7 +71,7 @@
 #define BLK_L3_WG        4096  /* 96x64 */
 #define BLK_L3_WU        4288  /* 96x64 */
 #define BLK_L3_WD        4480  /* 64x96 */
-/* FP16 parameter offsets inside cs_fp16_params[] */
+/* Offset tham số FP16 bên trong cs_fp16_params[] */
 #define FP16_L0_CONV_W      0
 #define FP16_L0_CONV_B    256
 #define FP16_L0_ABG_W     320
@@ -145,7 +145,7 @@
 #define FP16_FINAL_NORM  5904
 
 // ---------------------------------------------------------------------------
-//  Weights and tokenizer (generated from calcseek_weights.c, stored in flash)
+//  Trọng số và tokenizer (sinh từ calcseek_weights.c, lưu trong flash)
 // ---------------------------------------------------------------------------
 const uint8_t cs_mxfp4_nib[74752] = {
   0x6E, 0x52, 0xBD, 0x3D, 0xAF, 0x4E, 0xC0, 0x2E, 0xAB, 0xE7, 0x99, 0xE1, 0x59, 0x36, 0xEA, 0x49,
@@ -5908,15 +5908,15 @@ const uint16_t cs_bpe_merges[2001] = {
 
 
 // =============================================================================
-//  Engine: USTM-1 (CalcSeek-K3-155k) native MXFP4 W4A8 forward pass
-//  Ported from the Casio fx-9750GIII engine. Math is unchanged.
+//  Engine: Phong (CalcSeek-K3-155k) - lượt forward MXFP4 W4A8 gốc
+//  Chuyển từ engine Casio fx-9750GIII. Phép tính giữ nguyên.
 // =============================================================================
 
 #define CS_KV_STRIDE (CS_N_KV_HEADS * CS_D_HEAD)   // 32
-#define CS_N_KDA 6                // KDA layers (passes whose li < 3)
-#define CS_N_GQA 2                // GQA layers
+#define CS_N_KDA 6                // số lớp KDA (các lượt có li < 3)
+#define CS_N_GQA 2                // số lớp GQA
 
-// 2 * E2M1 integer LUT (nibble 0..7 = +, nibble 8..15 = -)
+// LUT số nguyên 2 * E2M1 (nibble 0..7 = +, nibble 8..15 = -)
 static const int8_t E2M1_X2[16] = {
     0,  1,  2,  3,  4,  6,  8, 12,
     0, -1, -2, -3, -4, -6, -8, -12
@@ -5932,7 +5932,7 @@ typedef struct {
     float logits[CS_VOCAB_SIZE];
 } CalcSeekState;
 
-// All runtime memory is static: ~64 KB, no heap, no fragmentation.
+// Toàn bộ bộ nhớ lúc chạy là tĩnh: ~64 KB, không heap, không phân mảnh.
 static CalcSeekState g_st;
 static float g_kda_s[CS_N_KDA * CS_N_Q_HEADS * CS_D_HEAD * CS_D_HEAD];
 static uint32_t g_gqa_kv[CS_N_GQA * CS_MAX_SEQ * CS_KV_STRIDE];
@@ -5997,7 +5997,7 @@ static inline float fast_sigmoid(float x) {
 static inline float fast_silu(float x) { return x * fast_sigmoid(x); }
 static inline float clampf(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
-// Per-token symmetric INT8 activation quantization
+// Lượng tử hoá INT8 đối xứng cho activation theo từng token
 static float quantize_act_i8(const float *x, int n, int8_t *xq) {
     float amax = 1e-8f;
     for (int i = 0; i < n; i++) {
@@ -6016,7 +6016,7 @@ static float quantize_act_i8(const float *x, int n, int8_t *xq) {
     return scale;
 }
 
-// W4A8 MXFP4 matrix-vector product, integer inner loop
+// Nhân ma trận-vector MXFP4 W4A8, vòng lặp trong dùng số nguyên
 static void mxfp4_matvec(float *out, const float *x, int blk_off, int out_dim, int in_dim) {
     int8_t xq[CS_D_FF];
     float x_scale = quantize_act_i8(x, in_dim, xq);
@@ -6040,7 +6040,7 @@ static void mxfp4_matvec(float *out, const float *x, int blk_off, int out_dim, i
     }
 }
 
-// Transposed projection for the tied output head (d_model -> d_emb)
+// Chiếu chuyển vị cho output head dùng chung trọng số (d_model -> d_emb)
 static void mxfp4_matvec_emb_proj_t(float *out, const float *x) {
     int8_t xq[CS_D_MODEL];
     float x_scale = quantize_act_i8(x, CS_D_MODEL, xq);
@@ -6133,7 +6133,7 @@ static void cs_init(CalcSeekState *st, float *kda_s_buf, uint32_t *gqa_kv_buf, i
     cs_reset(st, seed);
 }
 
-// One token forward pass (updates KDA/KV state and st->logits)
+// Một lượt forward cho một token (cập nhật state KDA/KV và st->logits)
 static void cs_step(CalcSeekState *st, int token_id) {
     static float e[CS_D_EMB];
     static float x[CS_D_MODEL];
@@ -6157,7 +6157,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
         int li = pass % CS_N_UNIQUE;
         int is_kda = (li < 3);
 
-        // 2a. mHC 2-stream mixing
+        // 2a. Trộn 2 luồng mHC
         float p_mix = fast_sigmoid(fp16_to_f32(cs_fp16_params[P_MHC[pass] + 0]));
         float in0 = fp16_to_f32(cs_fp16_params[P_MHC[pass] + 1]);
         float in1 = fp16_to_f32(cs_fp16_params[P_MHC[pass] + 2]);
@@ -6174,7 +6174,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
             h_stream[c] = w_in0 * ns0 + w_in1 * ns1;
         }
 
-        // 2b. AttnRes over depth history[0..pass]
+        // 2b. AttnRes trên lịch sử theo độ sâu history[0..pass]
         int n_hist = pass + 1;
         static float ares_q[CS_D_MODEL];
         for (int c = 0; c < CS_D_MODEL; c++) ares_q[c] = fp16_to_f32(cs_fp16_params[P_ARESQ[pass] + c]);
@@ -6201,7 +6201,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
             h_in[c] = 0.5f * h_stream[c] + 0.5f * acc + fp16_to_f32(cs_fp16_params[P_LOOPB[pass] + c]);
         }
 
-        // 2c. Attention sub-block
+        // 2c. Khối attention con
         static float h_norm1[CS_D_MODEL];
         rmsnorm_fp16(h_norm1, h_in, P_NORM1[pass], CS_D_MODEL);
         static float attn_out[CS_D_MODEL];
@@ -6218,7 +6218,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
                           + fp16_to_f32(cs_fp16_params[cb + c]);
                 h_conv[c] = fast_silu(val);
             }
-            // ring shift of the depthwise-conv history
+            // dịch vòng lịch sử depthwise-conv
             memcpy(st->kda_conv[kda_idx][2], st->kda_conv[kda_idx][1], sizeof(h_norm1));
             memcpy(st->kda_conv[kda_idx][1], st->kda_conv[kda_idx][0], sizeof(h_norm1));
             memcpy(st->kda_conv[kda_idx][0], h_norm1, sizeof(h_norm1));
@@ -6284,7 +6284,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
             mxfp4_matvec(attn_out, y_cat, L_WO[li], CS_D_MODEL, CS_D_MODEL);
             kda_idx++;
         } else {
-            // Gated GQA with packed FP16 (K<<16 | V) KV cache
+            // GQA có cổng với KV cache FP16 đóng gói (K<<16 | V)
             static float q[CS_D_MODEL], k_kv[CS_KV_STRIDE], v_kv[CS_KV_STRIDE];
             mxfp4_matvec(q,    h_norm1, L_WQ[li], CS_D_MODEL, CS_D_MODEL);
             mxfp4_matvec(k_kv, h_norm1, L_WK[li], kv_stride, CS_D_MODEL);
@@ -6301,7 +6301,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
             int cur_pos = st->pos;
             if (cur_pos >= max_seq) {
                 cur_pos = max_seq - 1;
-                // slide the window forward by one token (overlapping copy)
+                // trượt cửa sổ tới 1 token (sao chép chồng lấp)
                 memmove(layer_kv, layer_kv + kv_stride, (size_t)(max_seq - 1) * (size_t)kv_stride * sizeof(uint32_t));
             }
             uint32_t *dst_kv = layer_kv + (size_t)cur_pos * (size_t)kv_stride;
@@ -6354,7 +6354,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
             gqa_idx++;
         }
 
-        // 2d. Clamped SwiGLU FFN
+        // 2d. FFN SwiGLU có clamp
         static float h_mid[CS_D_MODEL], h_norm2[CS_D_MODEL];
         for (int c = 0; c < CS_D_MODEL; c++) h_mid[c] = h_in[c] + attn_out[c];
         rmsnorm_fp16(h_norm2, h_mid, P_NORM2[pass], CS_D_MODEL);
@@ -6369,7 +6369,7 @@ static void cs_step(CalcSeekState *st, int token_id) {
         }
         mxfp4_matvec(ffn_out, fg, L_WD[li], CS_D_MODEL, CS_D_FF);
 
-        // 2e. mHC writeback
+        // 2e. Ghi ngược mHC
         float wout0 = fast_sigmoid(fp16_to_f32(cs_fp16_params[P_MHC[pass] + 3])) * 2.0f;
         float wout1 = fast_sigmoid(fp16_to_f32(cs_fp16_params[P_MHC[pass] + 4])) * 2.0f;
         for (int c = 0; c < CS_D_MODEL; c++) {
@@ -6398,7 +6398,7 @@ static uint32_t xorshift32(uint32_t *state) {
     return x;
 }
 
-// Sampling: temperature + top-p + repetition penalty (same as the Casio build)
+// Lấy mẫu: temperature + top-p + phạt lặp (giống bản Casio)
 static int cs_sample(CalcSeekState *st, const int *recent, int n_recent,
                      float temperature, float top_p, float rep_penalty) {
     static float l[CS_VOCAB_SIZE];
@@ -6478,7 +6478,7 @@ static int cs_sample(CalcSeekState *st, const int *recent, int n_recent,
 }
 
 // =============================================================================
-//  Tokenizer: ByteLevel BPE-768 (ASCII), exact match with HuggingFace output
+//  Tokenizer: ByteLevel BPE-768 (ASCII), khớp chính xác với đầu ra HuggingFace
 // =============================================================================
 
 static int is_ascii_alpha(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
@@ -6570,20 +6570,20 @@ static int cs_tok_str(int token_id, char *out_buf, int buf_size) {
 }
 
 // =============================================================================
-//  Chat over Serial: type English, press Enter, reply streams back in English
+//  Chat qua Serial: nhập tiếng Anh, nhấn Enter, câu trả lời in ra bằng tiếng Anh
 // =============================================================================
 
-#define LINE_MAX     96          // max chars per input line
-#define PROMPT_MAX   90          // max prompt tokens
-#define REPLY_MAX    36         // max generated tokens per turn (same as Casio)
-#define RESET_MARGIN 24          // reset when pos >= max_seq - margin (same as Casio)
+#define LINE_MAX     96          // số ký tự tối đa mỗi dòng nhập
+#define PROMPT_MAX   90          // số token prompt tối đa
+#define REPLY_MAX    36         // số token sinh tối đa mỗi lượt (giống bản Casio)
+#define RESET_MARGIN 24          // reset khi pos >= max_seq - margin (giống bản Casio)
 
 static char g_line[LINE_MAX + 1];
 static int  g_line_len = 0;
 
 static void chat_reset(void) {
     cs_reset(&g_st, (uint32_t)micros() ^ 0xCAFEBABEu);
-    Serial.println("[conversation reset]");
+    Serial.println("[đã xoá hội thoại]");
 }
 
 static void chat_turn(const char *msg) {
@@ -6591,23 +6591,23 @@ static void chat_turn(const char *msg) {
         chat_reset();
     }
 
-    // Prompt = <|u|> + bpe(msg) + <|a|>
+    // Prompt = <|u|> + bpe(tin nhắn) + <|a|>
     int ids[PROMPT_MAX + 2];
     int n_ids = 0;
     ids[n_ids++] = CS_TOK_USER;
     n_ids += cs_bpe_encode(msg, ids + 1, PROMPT_MAX);
     ids[n_ids++] = CS_TOK_ASST;
 
-    for (int i = 0; i < n_ids; i++) {          // prefill
+    for (int i = 0; i < n_ids; i++) {          // nạp prompt trước
         cs_step(&g_st, ids[i]);
         yield();
     }
 
-    // Reseed RNG with timer jitter so repeated prompts vary naturally
+    // Nạp lại RNG theo jitter của timer để các câu lặp lại vẫn đa dạng
     g_st.rng_state ^= ((uint32_t)micros() * 2654435761u) + 1u;
     if (g_st.rng_state == 0) g_st.rng_state = 0x13579BDFu;
 
-    Serial.print("Phuong: ");
+    Serial.print("Phong: ");
     int reply[REPLY_MAX];
     int n_rep = 0;
     for (int step = 0; step < REPLY_MAX; step++) {
@@ -6624,7 +6624,7 @@ static void chat_turn(const char *msg) {
 }
 
 static void handle_line(char *line) {
-    // trim spaces at both ends
+    // cắt khoảng trắng ở hai đầu
     char *s = line;
     while (*s == ' ') s++;
     int n = (int)strlen(s);
@@ -6638,12 +6638,12 @@ static void handle_line(char *line) {
 void setup() {
     Serial.begin(115200);
     uint32_t t0 = millis();
-    while (!Serial && millis() - t0 < 3000) delay(10);   // wait for USB CDC (max 3 s)
+    while (!Serial && millis() - t0 < 3000) delay(10);   // chờ USB CDC (tối đa 3 giây)
 
     cs_init(&g_st, g_kda_s, g_gqa_kv, CS_MAX_SEQ, (uint32_t)micros() ^ 0x5A5A1234u);
     Serial.println();
     Serial.println("Phong Assistant");
-    Serial.println("Type English, press Enter. Commands: /reset");
+    Serial.println("Nhập tiếng Anh rồi nhấn Enter. Lệnh: /reset");
     Serial.print("> ");
 }
 
@@ -6659,7 +6659,7 @@ void loop() {
             Serial.print("> ");
             continue;
         }
-        // keep printable ASCII only (the tokenizer is ASCII-only)
+        // chỉ giữ ký tự ASCII in được (tokenizer chỉ hỗ trợ ASCII)
         if (c >= 32 && c <= 126 && g_line_len < LINE_MAX) {
             g_line[g_line_len++] = (char)c;
         }

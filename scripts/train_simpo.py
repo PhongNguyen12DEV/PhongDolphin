@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """
-Stage 4D: On-Policy Native MXFP4 (W4A8) SimPO Polish for CalcSeek-K3-155k.
+Giai đoạn 4D: tinh chỉnh SimPO on-policy với MXFP4 (W4A8) gốc cho CalcSeek-K3-155k.
 
-Pipeline:
-  1. Loads best Stage 4C SFT checkpoint (native W4A8 MXFP4 QAT enabled).
-  2. Samples K=4 on-policy replies per prompt across stratified user prompts
-     (greetings, emotional support, banter, facts deflection, gibberish, weird/troll, dry).
-  3. Automatically scores each reply on:
-       - Clean EOS stop & punctuation (no mid-word cutoff)
-       - Crisp target length (4-16 words)
-       - Real English vocabulary validity (catches 155k subword glitches!)
-       - Zero repetition loops & zero "so weird" / "weirdo" spam
-       - Warm dere care on emotional/sad/tired/lonely prompts (rejects cold brush-offs)
-       - Zero calculator/hardware/AI meta leaks
-  4. Builds (chosen, rejected) pairs (using best on-policy vs worst on-policy, or
-     gold short reply vs broken on-policy if all K=4 samples glitched).
-  5. Runs lightweight native W4A8 SimPO + small SFT NLL anchor (no reference model needed!)
-     and evaluates BEFORE vs AFTER on val_tsundere_500, val_s03_500, base_chat_FP4,
-     and the full 18-prompt + multi-turn stress test.
+Quy trình:
+  1. Nạp checkpoint SFT tốt nhất của giai đoạn 4C (đã bật QAT W4A8 MXFP4 gốc).
+  2. Lấy mẫu K=4 câu trả lời on-policy cho mỗi prompt, trên các nhóm prompt người dùng
+     (chào hỏi, hỗ trợ cảm xúc, đùa giỡn, né câu hỏi, vô nghĩa, kỳ lạ/troll, cộc lốc).
+  3. Tự động chấm điểm mỗi câu trả lời theo:
+       - Kết thúc EOS sạch & có dấu câu (không bị cắt giữa từ)
+       - Độ dài gọn (4-16 từ)
+       - Từ vựng tiếng Anh hợp lệ (bắt các lỗi subword của 155k!)
+       - Không lặp vòng & không spam "so weird" / "weirdo"
+       - Quan tâm ấm áp với prompt buồn/mệt/cô đơn (loại bỏ câu trả lời lạnh lùng)
+       - Không lộ meta về máy tính/phần cứng/AI
+  4. Tạo cặp (chosen, rejected) (dùng câu tốt nhất vs tệ nhất on-policy, hoặc
+     câu ngắn chuẩn vs câu lỗi on-policy nếu cả K=4 mẫu đều lỗi).
+  5. Chạy SimPO W4A8 gốc nhẹ + neo NLL SFT nhỏ (không cần model tham chiếu!)
+     và đánh giá TRƯỚC vs SAU trên val_tsundere_500, val_s03_500, base_chat_FP4,
+     cùng bộ kiểm tra stress 18 prompt + nhiều lượt.
 """
 from __future__ import annotations
 
@@ -258,7 +258,7 @@ def main():
     init_val_s03 = eval_sft_val(model, ex_x, ex_y, 64, device, qat_enabled=True) if ex_x is not None else -1.0
     init_ret = eval_base_retention(model, args.val_chat_bin, 128, 256, device)
     print("=" * 84, flush=True)
-    print(f"SIMPO RUN: {args.run_name} | init={args.sft_ckpt} | device={device} | bf16={use_bf16}", flush=True)
+    print(f"CHẠY SIMPO: {args.run_name} | khởi tạo={args.sft_ckpt} | thiết bị={device} | bf16={use_bf16}", flush=True)
     print(f"[BEFORE] val_tsun_FP4={init_val_tsun:.4f} | val_s03_FP4={init_val_s03:.4f} | base_ret={init_ret:.4f}", flush=True)
     print("=" * 84, flush=True)
 
@@ -268,7 +268,7 @@ def main():
     stats = {"on_policy_pairs": 0, "gold_rescue_pairs": 0, "skipped_already_clean": 0, "oov_rejected": 0}
     sample_pairs_preview = []
 
-    print(f"[ROLLOUT] Sampling {args.k_samples} replies x {len(prompts)} prompts in native W4A8 MXFP4...", flush=True)
+    print(f"[ROLLOUT] Lấy mẫu {args.k_samples} câu trả lời x {len(prompts)} prompt bằng W4A8 MXFP4 gốc...", flush=True)
     t_roll = time.perf_counter()
     for idx, rec in enumerate(prompts):
         p_ids = tok.encode(rec["prompt"]).ids
@@ -323,9 +323,9 @@ def main():
         if (idx + 1) % 100 == 0:
             print(f"  rollout {idx+1}/{len(prompts)} | pairs={len(pairs)} | {time.perf_counter()-t_roll:.1f}s", flush=True)
 
-    print(f"[ROLLOUT DONE] {len(pairs)} preference pairs in {time.perf_counter()-t_roll:.1f}s | {stats}", flush=True)
+    print(f"[ROLLOUT XONG] {len(pairs)} cặp ưu tiên trong {time.perf_counter()-t_roll:.1f}s | {stats}", flush=True)
     if len(pairs) < 16:
-        print("[WARN] Too few pairs to run SimPO cleanly; keeping SFT checkpoint unchanged.", flush=True)
+        print("[CẢNH BÁO] Quá ít cặp để chạy SimPO an toàn; giữ nguyên checkpoint SFT.", flush=True)
         return
 
     wx = np.stack([p[0] for p in pairs])
@@ -399,10 +399,10 @@ def main():
 
     torch.save({"config": cfg.to_dict(), "model": model.state_dict(), "metrics": history[-1]}, run_dir / "best.pt")
     stress = run_stress_test(model, tok, device)
-    print("\n--- W4A8 MXFP4 STRESS TEST (AFTER SIMPO) ---", flush=True)
+    print("\n--- KIỂM TRA W4A8 MXFP4 (SAU SIMPO) ---", flush=True)
     for tag, txt in stress["single"].items():
         print(f"  [{tag:17s}] {txt}", flush=True)
-    print("\n--- MULTI-TURN ROLLOUTS (AFTER SIMPO) ---", flush=True)
+    print("\n--- HỘI THOẠI NHIỀU LƯỢT (SAU SIMPO) ---", flush=True)
     for tag, txt in stress["multi"].items():
         print(f"  [{tag:17s}] {txt}", flush=True)
 
@@ -422,7 +422,7 @@ def main():
         "total_time_s": round(time.perf_counter() - t0, 1),
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\n[DONE] {args.run_name} in {summary['total_time_s']:.1f}s!", flush=True)
+    print(f"\n[XONG] {args.run_name} trong {summary['total_time_s']:.1f}s!", flush=True)
 
 
 if __name__ == "__main__":

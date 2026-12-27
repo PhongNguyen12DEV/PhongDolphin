@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-Interactive terminal chat with USTM-1.
+Chat trực tiếp trên terminal với Phong.
 
-Translation:
-  - English input -> Vietnamese
-  - Vietnamese input -> unchanged
-  - English output -> Vietnamese (đại từ tự xưng tôi/tớ/anh -> em)
+Dịch:
+  - Đầu vào tiếng Anh -> tiếng Việt
+  - Đầu vào tiếng Việt -> giữ nguyên
+  - Đầu ra tiếng Anh -> tiếng Việt (đại từ tự xưng tôi/tớ/anh -> em)
 
-Offline translation using Argos Translate.
-Offline language detection using langid.
+Dịch offline bằng Argos Translate.
+Nhận diện ngôn ngữ offline bằng langid.
 
-Usage:
+Cách dùng:
   python chat.py
   python chat.py --greedy
   python chat.py --prompt "Hello!"
   python chat.py --no-translate
 
-Dependencies:
+Thư viện cần cài:
   pip install argostranslate langid
 """
 
@@ -40,7 +40,7 @@ from src.quant import set_qat_enabled
 ROOT = Path(__file__).resolve().parent
 
 # ---------------------------------------------------------------------------
-# Translation (Argos Translate - OFFLINE)
+# Dịch (Argos Translate - OFFLINE)
 # ---------------------------------------------------------------------------
 
 def ensure_en_vi_model() -> None:
@@ -49,7 +49,7 @@ def ensure_en_vi_model() -> None:
     en = next((x for x in installed if x.code == "en"), None)
     vi = next((x for x in installed if x.code == "vi"), None)
     if en is not None and vi is not None and en.get_translation(vi) is not None:
-        print("[Argos] English -> Vietnamese READY")
+        print("[Argos] Model English -> Vietnamese ĐÃ SẴN SÀNG")
         return
 
     print("[Argos] Chưa có model en->vi, đang tải (cần internet lần đầu)...")
@@ -57,7 +57,7 @@ def ensure_en_vi_model() -> None:
     available = argostranslate.package.get_available_packages()
     pkg = next(p for p in available if p.from_code == "en" and p.to_code == "vi")
     argostranslate.package.install_from_path(pkg.download())
-    print("[Argos] Đã cài xong. English -> Vietnamese READY")
+    print("[Argos] Đã cài xong. English -> Vietnamese SẴN SÀNG")
 
 
 def translate_en_vi(text: str) -> str:
@@ -70,7 +70,7 @@ def translate_en_vi(text: str) -> str:
     try:
         return argostranslate.translate.translate(text, "en", "vi")
     except Exception as e:
-        print(f"[Translation Error] {e}")
+        print(f"[Lỗi dịch] {e}")
         return text
 
 
@@ -119,15 +119,15 @@ def normalize_input(text: str) -> str:
     if lang == "en":
         return translate_en_vi(text)
 
-    print(f"[Warning] Unsupported language: {lang}")
+    print(f"[Cảnh báo] Ngôn ngữ không được hỗ trợ: {lang}")
     return text
 
 
 # ---------------------------------------------------------------------------
-# Model
+# Mô hình
 # ---------------------------------------------------------------------------
 
-def load_ustm1(device: torch.device) -> tuple[CalcSeekModel, Tokenizer]:
+def load_model(device: torch.device) -> tuple[CalcSeekModel, Tokenizer]:
 
     tok = Tokenizer.from_file(
         str(ROOT / "tokenizer" / "tokenizer.json")
@@ -187,7 +187,7 @@ def load_ustm1(device: torch.device) -> tuple[CalcSeekModel, Tokenizer]:
 
 
 # ---------------------------------------------------------------------------
-# Generation
+# Sinh câu trả lời
 # ---------------------------------------------------------------------------
 
 @torch.no_grad()
@@ -267,26 +267,26 @@ def generate_reply(
 
 
 # ---------------------------------------------------------------------------
-# Main
+# Chương trình chính
 # ---------------------------------------------------------------------------
 
 def main():
 
     ap = argparse.ArgumentParser(
-        description="Chat with USTM-1 using Argos Translate"
+        description="Chat với Phong, dịch bằng Argos Translate"
     )
 
     ap.add_argument(
         "--prompt",
         type=str,
         default="",
-        help="Single-turn prompt and exit"
+        help="Chỉ hỏi 1 lượt rồi thoát"
     )
 
     ap.add_argument(
         "--greedy",
         action="store_true",
-        help="Deterministic greedy decoding"
+        help="Giải mã greedy (kết quả cố định)"
     )
 
     ap.add_argument(
@@ -318,7 +318,7 @@ def main():
     use_tr = not args.no_translate
 
     # -------------------------------------------------------
-    # Translation functions
+    # Hàm dịch
     # -------------------------------------------------------
 
     def to_vi(text: str) -> str:
@@ -336,22 +336,22 @@ def main():
         return fix_pronouns(translate_en_vi(text))
 
     # -------------------------------------------------------
-    # Load model
+    # Nạp mô hình
     # -------------------------------------------------------
 
     device = torch.device(
         "cuda" if torch.cuda.is_available() else "cpu"
     )
 
-    print(f"[Device] {device}")
+    print(f"[Thiết bị] {device}")
 
     if use_tr:
         ensure_en_vi_model()
 
-    model, tok = load_ustm1(device)
+    model, tok = load_model(device)
 
     # -------------------------------------------------------
-    # Single prompt
+    # Một lượt hỏi
     # -------------------------------------------------------
 
     if args.prompt:
@@ -373,18 +373,18 @@ def main():
             device
         )
 
-        print(f"Phuong: {output_vi(reply)}")
+        print(f"Phong: {output_vi(reply)}")
 
         return
 
     # -------------------------------------------------------
-    # Interactive chat
+    # Chat tương tác
     # -------------------------------------------------------
 
     print(
-        "\nPhong-v1 (155,472 params)"
+        "\nPhong-v1 (155.472 tham số)"
         "\n Phong Đẹp trai vcl"
-        "\nCommands: /reset, /quit\n"
+        "\nLệnh: /reset (xoá hội thoại), /quit (thoát)\n"
     )
 
     history: list[int] = []
@@ -415,13 +415,13 @@ def main():
             continue
 
         # ---------------------------------------------------
-        # Input: English -> Vietnamese
-        #        Vietnamese -> Vietnamese
+        # Đầu vào: tiếng Anh -> tiếng Việt
+        #          tiếng Việt -> tiếng Việt
         # ---------------------------------------------------
 
         vi_msg = to_vi(user_msg)
 
-        # Feed Vietnamese input into USTM-1
+        # Đưa đầu vào tiếng Việt vào Phong
 
         history.extend(
             tok.encode(
@@ -430,7 +430,7 @@ def main():
         )
 
         # ---------------------------------------------------
-        # Generate response
+        # Sinh câu trả lời
         # ---------------------------------------------------
 
         reply, history = generate_reply(
@@ -445,12 +445,12 @@ def main():
         )
 
         # ---------------------------------------------------
-        # Output: English -> Vietnamese (tự xưng: em)
+        # Đầu ra: tiếng Anh -> tiếng Việt (tự xưng: em)
         # ---------------------------------------------------
 
         final_reply = output_vi(reply)
 
-        print(f"Phuong: {final_reply}\n")
+        print(f"Phong: {final_reply}\n")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """
-Moonshot-scaled Muon + AdamW hybrid optimizer (Kimi K2/K3 style)
-and WSD (Warmup-Stable-Decay) LR scheduler (DeepSeek-V4 / Kimi style).
+Optimizer lai Muon + AdamW có scale kiểu Moonshot (phong cách Kimi K2/K3)
+và bộ lập lịch learning rate WSD (Warmup-Stable-Decay, phong cách DeepSeek-V4 / Kimi).
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from torch.optim import Optimizer
 
 
 def zeropower_via_newtonschulz5(G: torch.Tensor, steps: int = 5) -> torch.Tensor:
-    """5-step Newton-Schulz orthogonalization (bf16 when natively supported, else fp32 for T4/CPU)."""
+    """Trực giao hoá Newton-Schulz 5 bước (bf16 khi phần cứng hỗ trợ, nếu không dùng fp32 cho T4/CPU)."""
     assert G.ndim == 2
     a, b, c = (3.4445, -4.7750, 2.0315)
     use_bf16 = (not G.is_cuda) or (torch.cuda.get_device_capability(G.device)[0] >= 8)

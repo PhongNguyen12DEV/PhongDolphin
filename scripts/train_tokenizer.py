@@ -91,7 +91,7 @@ def build_and_train(lines: list[str], vocab_size: int, out_path: Path):
 
 
 def evaluate_tokenizer(tok: Tokenizer, clean_dir: Path, name: str):
-    print(f"\n=== Evaluating {name} (vocab={tok.get_vocab_size()}) ===")
+    print(f"\n=== Đánh giá {name} (vocab={tok.get_vocab_size()}) ===")
     for split_file in ("val_chat.txt", "val_prose.txt"):
         p = clean_dir / split_file
         if not p.exists():
@@ -112,19 +112,19 @@ def evaluate_tokenizer(tok: Tokenizer, clean_dir: Path, name: str):
                 roundtrip_ok += 1
         cpt = total_chars / max(total_toks, 1)
         tpw = total_toks / max(total_words, 1)
-        print(f"  {split_file:14s}: {total_toks:,} toks | {cpt:.2f} chars/tok | {tpw:.2f} toks/word")
+        print(f"  {split_file:14s}: {total_toks:,} token | {cpt:.2f} ký tự/token | {tpw:.2f} token/từ")
 
     # Show concrete chat example tokenization
     sample = "<|u|>Hey, how are you doing today?<|a|>I am doing great, thanks for asking! How about you?<|e|>"
     enc = tok.encode(sample)
-    print(f"  Sample ({len(enc.ids)} toks, {len(sample)/len(enc.ids):.2f} chars/tok):")
+    print(f"  Mẫu ({len(enc.ids)} token, {len(sample)/len(enc.ids):.2f} ký tự/token):")
     print(f"    tokens: {enc.tokens}")
     print(f"    ids:    {enc.ids}")
     print(f"    decode: {tok.decode(enc.ids, skip_special_tokens=False)}")
 
     # Verify special token IDs
     spec_ids = {s: tok.token_to_id(s) for s in SPECIAL_TOKENS}
-    print(f"  Special IDs: {spec_ids}")
+    print(f"  ID token đặc biệt: {spec_ids}")
 
 
 def main():
@@ -135,14 +135,14 @@ def main():
     ap.add_argument("--vocabs", type=int, nargs="+", default=[512, 768])
     args = ap.parse_args()
 
-    print(f"Sampling ~{args.sample_mb:.0f} MB balanced corpus for BPE training...", flush=True)
+    print(f"Lấy mẫu ~{args.sample_mb:.0f} MB corpus cân bằng để train BPE...", flush=True)
     lines = sample_corpus_lines(args.clean_dir, max_mb=args.sample_mb)
-    print(f"Loaded {len(lines):,} documents for tokenizer training.", flush=True)
+    print(f"Đã nạp {len(lines):,} tài liệu để train tokenizer.", flush=True)
 
     summary = {}
     for v in args.vocabs:
         out_path = args.out_dir / f"bpe_{v}.json"
-        print(f"\nTraining ASCII BPE vocab={v} -> {out_path}", flush=True)
+        print(f"\nĐang train BPE ASCII vocab={v} -> {out_path}", flush=True)
         tok = build_and_train(lines, v, out_path)
         evaluate_tokenizer(tok, args.clean_dir, f"bpe_{v}")
         summary[f"bpe_{v}"] = {

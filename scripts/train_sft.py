@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-Phase 4.3: Tsundere SFT training script for CalcSeek-K3-155k.
+Giai đoạn 4.3: script SFT (tinh chỉnh hội thoại, giọng tsundere) cho CalcSeek-K3-155k.
 
-Key design choices for 155k-param KDA hybrid + native MXFP4 W4A8:
-  - Initializes from Phase 3 base checkpoint (P3_calcseek_kda_155k_900m/final.pt)
-  - 1 conversation per seq_len=256 window starting at pos 0 (zero KDA state bleed
-    between unrelated conversations; matches real calculator inference!)
-  - Exact assistant-only cross-entropy loss masking (-100 on pad & user turns;
-    active on every <|a|> reply token + terminating <|u|> or <|e|> stop token)
-  - Native MXFP4 W4A8 QAT enabled from step 0 of SFT
-  - Evaluates val_tsundere_FP4, val_tsundere_BF16, QAT gap, AND base val_chat_FP4
-    (general English retention) every epoch
-  - Runs an 18-prompt single-turn + multi-turn W4A8 MXFP4 stress test across all 8 buckets
+Các lựa chọn thiết kế chính cho KDA hybrid 155k tham số + MXFP4 W4A8 gốc:
+  - Khởi tạo từ checkpoint base giai đoạn 3 (P3_calcseek_kda_155k_900m/final.pt)
+  - 1 hội thoại cho mỗi cửa sổ seq_len=256 bắt đầu từ vị trí 0 (trạng thái KDA không
+    bị lẫn giữa các hội thoại không liên quan)
+  - Mask loss cross-entropy chỉ trên assistant (-100 cho pad và lượt người dùng;
+    tính loss trên mọi token trả lời <|a|> + token dừng <|u|> hoặc <|e|>)
+  - Bật QAT W4A8 MXFP4 gốc ngay từ bước 0 của SFT
+  - Mỗi epoch đánh giá val_tsundere_FP4, val_tsundere_BF16, khoảng cách QAT, và
+    val_chat_FP4 của base (giữ khả năng tiếng Anh tổng quát)
+  - Chạy kiểm tra stress 18 prompt (một lượt + nhiều lượt) W4A8 MXFP4 trên 8 nhóm
 """
 from __future__ import annotations
 
@@ -375,28 +375,28 @@ def verify_mask_sanity(jsonl_path: Path, tok: Tokenizer, seq_len: int):
     )
     active_targets = [int(t) for t in y if t != -100]
     masked_inputs = [int(x[i]) for i in range(len(x)) if y[i] == -100 and x[i] != 0]
-    print("=== MASK SANITY CHECK ===")
-    print(f"Original ({len(ids)} toks): {rec['text'][:160]}...")
-    print(f"Active assistant target tokens ({act}): {tok.decode(active_targets[:60], skip_special_tokens=False)}")
-    print(f"Masked non-pad input tokens   ({len(masked_inputs)}): {tok.decode(masked_inputs[:40], skip_special_tokens=False)}")
+    print("=== KIỂM TRA MASK ===")
+    print(f"Gốc ({len(ids)} token): {rec['text'][:160]}...")
+    print(f"Token đích của assistant được tính loss ({act}): {tok.decode(active_targets[:60], skip_special_tokens=False)}")
+    print(f"Token đầu vào bị mask (không tính pad) ({len(masked_inputs)}): {tok.decode(masked_inputs[:40], skip_special_tokens=False)}")
     assert act > 0, "Zero active assistant tokens!"
     assert tok.token_to_id("<|a|>") not in active_targets, "Mask bug: <|a|> should not be predicted as assistant content!"
-    print("[OK] Assistant-only loss mask verified cleanly!\n")
+    print("[OK] Đã kiểm tra mask loss chỉ tính trên assistant!\n")
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-ckpt", type=Path, default=Path.home() / "calc_llm/runs/P3_calcseek_kda_155k_900m/final.pt")
     ap.add_argument("--data", type=Path, nargs="+", default=[Path.home() / "calc_llm/data/tsundere/tsundere_3m.jsonl"])
-    ap.add_argument("--val-data", type=Path, default=None, help="Optional explicit fixed val JSONL/JSONL.GZ")
-    ap.add_argument("--extra-val-data", type=Path, default=None, help="Optional secondary val JSONL/JSONL.GZ (e.g. val_s03)")
-    ap.add_argument("--best-metric", type=str, default="val_tsun", choices=["val_tsun", "val_extra"], help="Which val metric picks best.pt")
-    ap.add_argument("--save-every-epoch", action="store_true", help="Save epoch_N.pt checkpoint at every epoch")
+    ap.add_argument("--val-data", type=Path, default=None, help="Tập val JSONL/JSONL.GZ cố định (tuỳ chọn)")
+    ap.add_argument("--extra-val-data", type=Path, default=None, help="Tập val JSONL/JSONL.GZ phụ (tuỳ chọn, ví dụ val_s03)")
+    ap.add_argument("--best-metric", type=str, default="val_tsun", choices=["val_tsun", "val_extra"], help="Chỉ số val dùng để chọn best.pt")
+    ap.add_argument("--save-every-epoch", action="store_true", help="Lưu checkpoint epoch_N.pt sau mỗi epoch")
     ap.add_argument("--val-chat-bin", type=Path, default=Path.home() / "calc_llm/data/shards_768/val_chat.bin")
     ap.add_argument("--tokenizer", type=Path, default=Path.home() / "calc_llm/tokenizers/bpe_768.json")
     ap.add_argument("--out-dir", type=Path, default=Path.home() / "calc_llm/runs")
     ap.add_argument("--run-name", type=str, required=True)
-    ap.add_argument("--max-train-tokens", type=int, default=0, help="0 = use all train docs")
+    ap.add_argument("--max-train-tokens", type=int, default=0, help="0 = dùng toàn bộ tài liệu train")
     ap.add_argument("--val-docs", type=int, default=500)
     ap.add_argument("--epochs", type=int, default=5)
     ap.add_argument("--batch-size", type=int, default=64)
@@ -453,14 +453,14 @@ def main():
     train_model = raw_model if (args.no_compile or device.type != "cuda") else torch.compile(raw_model, mode="default")
 
     print("=" * 84, flush=True)
-    print(f"SFT RUN: {args.run_name} | base={args.base_ckpt.name} | device={device}", flush=True)
+    print(f"CHẠY SFT: {args.run_name} | base={args.base_ckpt.name} | thiết bị={device}", flush=True)
     print(f"Params: {size_info['total_params']:,} ({size_info['total_kb']} KB MXFP4) | seq_len={args.seq_len} | B={args.batch_size}", flush=True)
     print(
         f"Train: {len(tr_x):,} docs ({tr_toks:,} total toks, {tr_act:,} active A: toks) | "
         f"Val: {len(va_x):,} docs ({va_act:,} active A: toks)",
         flush=True,
     )
-    print(f"Schedule: {args.epochs} epochs ({total_steps:,} steps) | Muon={args.muon_lr} AdamW={args.adam_lr} | QAT=ON", flush=True)
+    print(f"Lịch train: {args.epochs} epoch ({total_steps:,} bước) | Muon={args.muon_lr} AdamW={args.adam_lr} | QAT=BẬT", flush=True)
     print("=" * 84, flush=True)
 
     # Zero-shot base eval on val_tsundere BEFORE SFT!
@@ -554,10 +554,10 @@ def main():
         raw_model.load_state_dict(best_ck["model"])
     stress = run_stress_test(raw_model, tok, device)
 
-    print("\n--- W4A8 MXFP4 STRESS TEST (BEST CHECKPOINT) ---", flush=True)
+    print("\n--- KIỂM TRA W4A8 MXFP4 (CHECKPOINT TỐT NHẤT) ---", flush=True)
     for tag, txt in stress["single"].items():
         print(f"  [{tag:17s}] {txt}", flush=True)
-    print("\n--- MULTI-TURN ROLLOUTS ---", flush=True)
+    print("\n--- HỘI THOẠI NHIỀU LƯỢT ---", flush=True)
     for tag, txt in stress["multi"].items():
         print(f"  [{tag:17s}] {txt}", flush=True)
 
@@ -579,7 +579,7 @@ def main():
         "stress_test": stress,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\n[DONE] {args.run_name} in {summary['total_time_s']/60:.1f} min | best val_tsun_FP4={best_val:.4f} (ppl {summary['best_ppl_tsun_fp4']:.2f})", flush=True)
+    print(f"\n[XONG] {args.run_name} trong {summary['total_time_s']/60:.1f} phút | val_tsun_FP4 tốt nhất={best_val:.4f} (ppl {summary['best_ppl_tsun_fp4']:.2f})", flush=True)
 
 
 if __name__ == "__main__":

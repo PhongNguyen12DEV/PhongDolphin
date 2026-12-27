@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Phase 2/3 unified training, evaluation, checkpointing, and chat-sampling script
-for CalcSeek-K3-150k (supports true shuffled multi-epoch iteration, resume, WSD,
-Muon+AdamW, and native MXFP4 W4A8 QAT).
+Script huấn luyện pretrain thống nhất (giai đoạn 2/3): train, đánh giá, lưu checkpoint
+và lấy mẫu hội thoại cho CalcSeek-K3-150k. Hỗ trợ duyệt nhiều epoch có xáo trộn,
+tiếp tục từ checkpoint, lịch WSD, Muon+AdamW và QAT W4A8 MXFP4 gốc.
 """
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ def main():
     ap.add_argument("--use-qk-conv", action="store_true")
     ap.add_argument("--no-emb-mxfp4", action="store_true")
     ap.add_argument("--no-compile", action="store_true")
-    ap.add_argument("--random-sample", action="store_true", help="Use random replacement sampling instead of exact sequential epochs")
+    ap.add_argument("--random-sample", action="store_true", help="Lấy mẫu ngẫu nhiên có hoàn lại thay vì duyệt tuần tự đúng epoch")
     ap.add_argument("--eval-every", type=int, default=1525)
     ap.add_argument("--sample-every", type=int, default=3050)
     ap.add_argument("--log-every", type=int, default=100)
@@ -280,7 +280,7 @@ def main():
         opt.load_state_dict(ck["optimizer"])
         start_step = int(ck["step"])
         best_val_chat_fp4 = float(ck.get("best_val_chat_fp4", float("inf")))
-        print(f"[RESUME] Loaded {latest_ckpt} at step {start_step:,}/{total_steps:,} (best={best_val_chat_fp4:.4f})", flush=True)
+        print(f"[TIẾP TỤC] Đã nạp {latest_ckpt} tại bước {start_step:,}/{total_steps:,} (best={best_val_chat_fp4:.4f})", flush=True)
 
     qat_active = (start_step >= qat_start_step)
     set_qat_enabled(raw_model, qat_active)
@@ -305,7 +305,7 @@ def main():
     tok = Tokenizer.from_file(str(args.tokenizer))
 
     print("=" * 82, flush=True)
-    print(f"RUN: {args.run_name} | preset={args.preset} | device={device}", flush=True)
+    print(f"CHẠY: {args.run_name} | preset={args.preset} | thiết bị={device}", flush=True)
     print(
         f"Params: {size_info['total_params']:,} (FP4={size_info['fp4_params']:,} [{size_info['fp4_kb']} KB] + "
         f"FP16={size_info['fp16_params']:,} [{size_info['fp16_kb']} KB] => {size_info['total_kb']} KB)",
@@ -334,7 +334,7 @@ def main():
 
     for step in range(start_step, total_steps):
         if (not qat_active) and step >= qat_start_step:
-            print(f"\n>>> [Step {step:,} / {step*toks_per_step/1e6:.1f}M] Enabling native MXFP4 W4A8 QAT! <<<", flush=True)
+            print(f"\n>>> [Bước {step:,} / {step*toks_per_step/1e6:.1f}M] Bật QAT W4A8 MXFP4 gốc! <<<", flush=True)
             set_qat_enabled(raw_model, True)
             qat_active = True
             torch._dynamo.reset()
@@ -429,7 +429,7 @@ def main():
                     {"config": cfg.to_dict(), "model": raw_model.state_dict(), "metrics": last_rec},
                     run_dir / f"epoch_{ep_done}.pt",
                 )
-                print(f"  [CKPT] Saved epoch_{ep_done}.pt", flush=True)
+                print(f"  [CKPT] Đã lưu epoch_{ep_done}.pt", flush=True)
 
             # Reset interval timer after eval so tok/s stays accurate
             t_interval = time.perf_counter()
@@ -438,7 +438,7 @@ def main():
         if (step + 1) % args.sample_every == 0 or (step + 1) == total_steps:
             samples = sample_chats(raw_model, tok, device)
             set_qat_enabled(raw_model, qat_active)
-            print(f"\n--- W4A8 MXFP4 CHATS @ {(step+1)*toks_per_step/1e6:.1f}M toks ---", flush=True)
+            print(f"\n--- HỘI THOẠI W4A8 MXFP4 @ {(step+1)*toks_per_step/1e6:.1f}M token ---", flush=True)
             for s in samples:
                 print(f"  {s}", flush=True)
             print(flush=True)
@@ -467,7 +467,7 @@ def main():
         "samples": samples,
     }
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    print(f"\n[DONE] {args.run_name} in {total_time/60:.1f} min | best val_chat_FP4={best_val_chat_fp4:.4f}", flush=True)
+    print(f"\n[XONG] {args.run_name} trong {total_time/60:.1f} phút | val_chat_FP4 tốt nhất={best_val_chat_fp4:.4f}", flush=True)
 
 
 if __name__ == "__main__":

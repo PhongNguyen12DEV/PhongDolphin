@@ -39,8 +39,8 @@ def main():
     ap.add_argument("--tokenizer", type=Path, default=Path.home() / "calc_llm/tokenizers/bpe_768.json")
     ap.add_argument("--out-dir", type=Path, default=Path.home() / "calc_llm/data/shards_768")
     ap.add_argument("--target-tokens", type=int, default=300_000_000)
-    ap.add_argument("--prose-frac", type=float, default=0.33, help="Fraction of tokens from TinyStories prose")
-    ap.add_argument("--shard-size", type=int, default=50_000_000, help="Tokens per train shard")
+    ap.add_argument("--prose-frac", type=float, default=0.33, help="Tỉ lệ token lấy từ văn xuôi TinyStories")
+    ap.add_argument("--shard-size", type=int, default=50_000_000, help="Số token mỗi shard huấn luyện")
     ap.add_argument("--seed", type=int, default=42)
     args = ap.parse_args()
 
@@ -51,7 +51,7 @@ def main():
     assert vocab_size < 65535, "Vocab must fit in uint16"
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Loaded tokenizer {args.tokenizer.name} (vocab={vocab_size})", flush=True)
+    print(f"Đã nạp tokenizer {args.tokenizer.name} (vocab={vocab_size})", flush=True)
 
     # 1. Validation splits
     val_meta = {}
@@ -62,7 +62,7 @@ def main():
         out_bin = args.out_dir / f"{split_name}.bin"
         arr.tofile(out_bin)
         val_meta[split_name] = {"tokens": int(len(arr)), "docs": len(lines), "file": out_bin.name}
-        print(f"[VAL] {split_name:10s}: {len(arr):10,} tokens ({len(lines):,} docs) -> {out_bin.name}", flush=True)
+        print(f"[VAL] {split_name:10s}: {len(arr):10,} token ({len(lines):,} tài liệu) -> {out_bin.name}", flush=True)
 
     # 2. Load training docs by domain (all chat sources vs prose)
     chat_docs = []
@@ -83,7 +83,7 @@ def main():
 
     prose_budget = int(args.target_tokens * args.prose_frac)
     chat_budget = args.target_tokens - prose_budget
-    print(f"Target train budget: {args.target_tokens:,} tokens (chat={chat_budget:,}, prose={prose_budget:,})", flush=True)
+    print(f"Ngân sách train: {args.target_tokens:,} token (chat={chat_budget:,}, văn xuôi={prose_budget:,})", flush=True)
 
     # Tokenize chat & prose up to exact budgets, then interleave at document level
     def collect_budget(docs: list[str], budget: int, label: str) -> tuple[list[np.ndarray], int]:
@@ -99,9 +99,9 @@ def main():
                 kept.append(a)
                 tot += len(a)
                 if tot >= budget:
-                    print(f"  [{label}] reached {tot:,} tokens across {len(kept):,} docs", flush=True)
+                    print(f"  [{label}] đạt {tot:,} token trên {len(kept):,} tài liệu", flush=True)
                     return kept, tot
-        print(f"  [{label}] exhausted all {len(kept):,} docs => {tot:,} tokens (budget was {budget:,})", flush=True)
+        print(f"  [{label}] đã dùng hết {len(kept):,} tài liệu => {tot:,} token (ngân sách là {budget:,})", flush=True)
         return kept, tot
 
     chat_arrays, chat_toks = collect_budget(chat_docs, chat_budget, "chat")
@@ -123,7 +123,7 @@ def main():
         shard_name = f"train_{idx:03d}.bin"
         shard_arr.tofile(args.out_dir / shard_name)
         shards.append({"file": shard_name, "tokens": int(len(shard_arr))})
-        print(f"[TRAIN] {shard_name}: {len(shard_arr):10,} tokens", flush=True)
+        print(f"[TRAIN] {shard_name}: {len(shard_arr):10,} token", flush=True)
 
     # Integrity & sanity decode check
     sample_ids = full_train[:120].tolist()
@@ -154,11 +154,11 @@ def main():
         "elapsed_sec": round(time.time() - t0, 1),
     }
     (args.out_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    print("\n=== INTEGRITY CHECK ===")
-    print(f"Total train tokens: {n_total:,} ({n_total * 2 / 1e6:.1f} MB uint16)")
-    print(f"Max token ID: {int(full_train.max())} (vocab_size={vocab_size})")
-    print(f"Special counts: {special_counts}")
-    print(f"Sample decode (first 120 toks):\n  {sample_decoded}")
+    print("\n=== KIỂM TRA TOÀN VẸN ===")
+    print(f"Tổng số token train: {n_total:,} ({n_total * 2 / 1e6:.1f} MB uint16)")
+    print(f"ID token lớn nhất: {int(full_train.max())} (vocab_size={vocab_size})")
+    print(f"Số lượng token đặc biệt: {special_counts}")
+    print(f"Giải mã thử (120 token đầu):\n  {sample_decoded}")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 {
-  "model_name": "USTM-1",
-  "full_name": "Ultra Small Tsundere Model v1",
+  "model_name": "Phong",
+  "full_name": "Phong",
   "codename": "calcseek_k3_155k",
   "model_type": "calcseek_k3_155k",
   "architectures": ["CalcSeekModel"],

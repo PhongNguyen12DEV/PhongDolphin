@@ -16,4 +16,4 @@ if package is None:
 path = package.download()
 argostranslate.package.install_from_path(path)
 
-print("Installed English -> Vietnamese!")
+print("Đã cài xong model English -> Vietnamese!")

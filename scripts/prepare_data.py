@@ -121,9 +121,9 @@ def write_docs(out_path: Path, docs_iter, target_bytes: int | None, seen_hashes:
             if target_bytes is not None and n_bytes >= target_bytes:
                 break
             if n_docs % 100_000 == 0:
-                print(f"  [{name}] {n_docs:,} docs | {n_bytes / 1e6:.1f} MB | {time.time()-t0:.1f}s", flush=True)
+                print(f"  [{name}] {n_docs:,} tài liệu | {n_bytes / 1e6:.1f} MB | {time.time()-t0:.1f}s", flush=True)
     dt = time.time() - t0
-    print(f"[DONE] {name}: {n_docs:,} unique docs (skipped {n_dup:,} dups) | {n_bytes / 1e6:.2f} MB in {dt:.1f}s", flush=True)
+    print(f"[XONG] {name}: {n_docs:,} tài liệu duy nhất (bỏ qua {n_dup:,} bản trùng) | {n_bytes / 1e6:.2f} MB trong {dt:.1f}s", flush=True)
     return {"docs": n_docs, "bytes": n_bytes, "dups_skipped": n_dup}
 
 
@@ -220,7 +220,7 @@ def main():
     stats = {}
 
     # 1. Held-out validation FIRST so zero val docs can ever leak into train!
-    print("=== Building held-out validation splits first (zero leakage) ===", flush=True)
+    print("=== Tạo tập validation giữ lại trước (không rò rỉ dữ liệu) ===", flush=True)
     def val_chat_gen():
         yield from iter_empathetic("valid")
         yield from iter_empathetic("test")
@@ -242,7 +242,7 @@ def main():
     )
 
     # 2. Training sources (deduplicated against val + each other)
-    print("=== Building training splits ===", flush=True)
+    print("=== Tạo tập train ===", flush=True)
     def human_chat_gen():
         yield from iter_empathetic("train")
         yield from iter_persona_chat()
@@ -283,7 +283,7 @@ def main():
         "total_unique_docs": len(seen),
     }
     (args.out_dir / "stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
-    print(f"\n=== ALL CLEANED === Total train: {total_train_bytes / 1e6:.2f} MB across {len(seen):,} unique docs.")
+    print(f"\n=== ĐÃ LÀM SẠCH XONG === Tổng train: {total_train_bytes / 1e6:.2f} MB trên {len(seen):,} tài liệu duy nhất.")
 
 
 if __name__ == "__main__":

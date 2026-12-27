@@ -1,14 +1,14 @@
 """
-CalcSeek-K3-150k: Modular 150k-parameter conversational LLM architecture
-combining DeepSeek-V4 & Kimi K3 innovations scaled for calculator deployment:
-  - Factorized tied embeddings (V=768, d_emb=32 -> d_model=64)
-  - MXFP4 (E2M1+E8M0) W4A8 QAT linear layers (+ optional FWHT rotation)
-  - Gated GQA with QK-Norm & RoPE (or NoPE)
-  - Kimi K3 Gated DeltaNet / KDA linear recurrent attention (chunked parallel)
-  - SwiGLU (DeepSeek-V4 clamped) or calculator-friendly ReLU^2
-  - DeepSeek-V4 mHC (2-stream doubly-stochastic hyper-connections)
-  - Kimi K3 AttnRes (attention-weighted depth residuals)
-  - Optional layer looping (e.g., 4 unique layers x 2 loops = 8 effective layers)
+CalcSeek-K3-150k: kiến trúc mô hình hội thoại module hoá ~150k tham số,
+kết hợp các cải tiến của DeepSeek-V4 & Kimi K3, thu nhỏ để chạy trên máy tính bỏ túi:
+  - Embedding phân tích, dùng chung trọng số (V=768, d_emb=32 -> d_model=64)
+  - Lớp linear QAT W4A8 MXFP4 (E2M1+E8M0) (+ xoay FWHT tuỳ chọn)
+  - GQA có cổng với QK-Norm & RoPE (hoặc NoPE)
+  - Attention hồi quy tuyến tính Gated DeltaNet / KDA của Kimi K3 (chia chunk, song song)
+  - SwiGLU có clamp (DeepSeek-V4) hoặc ReLU^2 thân thiện với máy tính bỏ túi
+  - mHC của DeepSeek-V4 (kết nối siêu 2 luồng, ma trận ngẫu nhiên kép)
+  - AttnRes của Kimi K3 (residual theo độ sâu có trọng số attention)
+  - Lặp lớp tuỳ chọn (ví dụ 4 lớp duy nhất x 2 vòng = 8 lớp hiệu dụng)
 """
 from __future__ import annotations
 
